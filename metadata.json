@@ -1,0 +1,6 @@
+{
+  "name": "Achkid — Traiteur Marocain",
+  "description": "Traiteur gastronomique marocain Achkid (أشكيد) : menu en ligne de spécialités traditionnelles, galerie culinaire et réservation sur mesure pour mariages, réceptions et dîners privés.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

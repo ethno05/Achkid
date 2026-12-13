@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "Reservation": {
+      "title": "Reservation",
+      "description": "Demande de réservation et devis traiteur pour un événement Achkid",
+      "type": "object",
+      "properties": {
+        "referenceCode": {
+          "type": "string",
+          "pattern": "^ACH-[A-Z0-9]{6}$",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "Code de référence unique de la réservation"
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Nom complet du client"
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "description": "Adresse e-mail de contact"
+        },
+        "clientPhone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 30,
+          "description": "Numéro de téléphone"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "Mariage",
+            "Fiançailles",
+            "Réception d'entreprise",
+            "Dîner privé",
+            "Baptême / Henné"
+          ],
+          "description": "Type d'événement"
+        },
+        "eventDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "Date souhaitée (YYYY-MM-DD)"
+        },
+        "guestCount": {
+          "type": "integer",
+          "description": "Nombre estimé de convives (10 à 2000)"
+        },
+        "formulaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Identifiant de la formule choisie"
+        },
+        "formulaName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Nom de la formule choisie"
+        },
+        "selectedDishes": {
+          "type": "array",
+          "description": "Liste des plats sélectionnés pour le devis (max 15)"
+        },
+        "venueCity": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Ville ou lieu de réception"
+        },
+        "estimatedTotal": {
+          "type": "number",
+          "description": "Estimation indicative du budget en EUR"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Précisions alimentaires ou logistiques"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["en_attente", "confirmee", "annulee"],
+          "description": "Statut de la réservation"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID Firebase de l'utilisateur authentifié ou chaîne vide pour une demande invité"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de création"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de dernière modification"
+        }
+      },
+      "required": [
+        "referenceCode",
+        "clientName",
+        "clientEmail",
+        "clientPhone",
+        "eventType",
+        "eventDate",
+        "guestCount",
+        "formulaId",
+        "formulaName",
+        "selectedDishes",
+        "venueCity",
+        "estimatedTotal",
+        "notes",
+        "status",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Administrateur de la maison Achkid autorisé à gérer les réservations",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/reservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/Reservation" },
+      "description": "Demandes de réservation et devis traiteur Achkid"
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Liste des administrateurs habilités"
+    }
+  }
+}

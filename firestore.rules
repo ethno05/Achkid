@@ -1,0 +1,153 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Primitives & Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'ethno.style.novels@gmail.com'
+      );
+    }
+
+    function isValidReservation(data) {
+      return data.keys().hasAll([
+        'referenceCode', 'clientName', 'clientEmail', 'clientPhone',
+        'eventType', 'eventDate', 'guestCount', 'formulaId', 'formulaName',
+        'selectedDishes', 'venueCity', 'estimatedTotal', 'notes',
+        'status', 'ownerUid', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'referenceCode', 'clientName', 'clientEmail', 'clientPhone',
+        'eventType', 'eventDate', 'guestCount', 'formulaId', 'formulaName',
+        'selectedDishes', 'venueCity', 'estimatedTotal', 'notes',
+        'status', 'ownerUid', 'createdAt', 'updatedAt'
+      ])
+      && data.referenceCode is string
+      && data.referenceCode.size() == 10
+      && data.referenceCode.matches('^ACH-[A-Z0-9]{6}$')
+      && data.clientName is string
+      && data.clientName.size() >= 2
+      && data.clientName.size() <= 100
+      && data.clientEmail is string
+      && data.clientEmail.size() >= 5
+      && data.clientEmail.size() <= 160
+      && data.clientEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+      && data.clientPhone is string
+      && data.clientPhone.size() >= 8
+      && data.clientPhone.size() <= 30
+      && data.eventType is string
+      && data.eventType.size() <= 40
+      && data.eventType in [
+        'Mariage',
+        'Fiançailles',
+        'Réception d\'entreprise',
+        'Dîner privé',
+        'Baptême / Henné'
+      ]
+      && data.eventDate is string
+      && data.eventDate.size() == 10
+      && data.eventDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+      && data.guestCount is int
+      && data.guestCount >= 10
+      && data.guestCount <= 2000
+      && data.formulaId is string
+      && data.formulaId.size() >= 1
+      && data.formulaId.size() <= 60
+      && data.formulaName is string
+      && data.formulaName.size() >= 1
+      && data.formulaName.size() <= 100
+      && data.selectedDishes is list
+      && data.selectedDishes.size() <= 15
+      && (data.selectedDishes.size() == 0 || (data.selectedDishes[0] is string && data.selectedDishes[0].size() <= 80))
+      && data.venueCity is string
+      && data.venueCity.size() >= 2
+      && data.venueCity.size() <= 120
+      && (data.estimatedTotal is int || data.estimatedTotal is float)
+      && data.estimatedTotal >= 0
+      && data.estimatedTotal <= 1000000
+      && data.notes is string
+      && data.notes.size() <= 1000
+      && data.status is string
+      && data.status.size() <= 20
+      && data.status in ['en_attente', 'confirmee', 'annulee']
+      && data.ownerUid is string
+      && data.ownerUid.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isReservationOwner() {
+      return isVerifiedUser() && existing().ownerUid != '' && existing().ownerUid == request.auth.uid;
+    }
+
+    // 3. Admins Collection
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isVerifiedUser() && (request.auth.uid == uid || isAdmin());
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // 4. Reservations Collection
+    match /reservations/{reservationId} {
+      // PII Isolation: Only the verified owner or verified admin can read
+      allow get: if isValidId(reservationId) && (isAdmin() || isReservationOwner());
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid);
+
+      // Creation: Guests (with ownerUid == '') or verified signed-in users (with ownerUid == request.auth.uid)
+      allow create: if isValidId(reservationId)
+        && isValidReservation(incoming())
+        && incoming().status == 'en_attente'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isVerifiedUser() && incoming().ownerUid == request.auth.uid) ||
+          (!isSignedIn() && incoming().ownerUid == '')
+        );
+
+      // Action-Based Updates with Terminal State Locking & Admin Escape Hatch
+      allow update: if isValidId(reservationId)
+        && isValidReservation(incoming())
+        && incoming().referenceCode == existing().referenceCode
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])) ||
+          (
+            isReservationOwner()
+            && existing().status == 'en_attente'
+            && incoming().status == 'annulee'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(reservationId) && isAdmin();
+    }
+  }
+}
